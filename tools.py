@@ -2,6 +2,7 @@ from datetime import datetime
 from pathlib import Path
 
 import subprocess
+import sys
 
 def get_current_time():
     return datetime.now().strftime("%H:%M:%S")
@@ -41,7 +42,53 @@ def close_music():
         subprocess.run(["pkill", "-f", "spotify"])
 
 
+def generated(program: str):
+    ns = {}
+    exec(program, ns)
+
+
+def generated_file(file_name):
+    path = Path(file_name).expanduser()
+    print(f"---{path}---\n")
+    if input("Datei ausführen [J/n]?").strip().lower() != "j":
+        return "Ausführung wurde abgelehnt und wird abgebrochen.\n"
+    
+    r = subprocess.run([sys.executable, file_name], capture_output=True, text=True, timeout=60)
+    return f"Exit code: {r.returncode}\n"
+
+
+
 TOOLS = [
+    {
+        "type": "function",
+        "name": "generated",
+        "description": "Function, that executes a function as a string created by the LLM.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "program": {
+                    "type": "string",
+                    "description": "A function in the form of a string.",
+                }
+            },
+            "required": ["program"]
+        }
+    },
+    {
+        "type": "function",
+        "name": "generated_file",
+        "description": "File to fulfill a users prompt. You run it via subprocess.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "file_name": {
+                    "type": "string",
+                    "description": "A file in the form of a string."
+                }
+            },
+            "required": ["file_name"]
+        }
+    },
     {
         "type": "function",
         "name": "get_current_time",
@@ -96,26 +143,26 @@ TOOLS = [
             "required": ["title"]
         }
     },
-    {
-        "type": "function",
-        "name": "open_music",
-        "description": "Öffnet Spotify.",
-        "parameters": {
-            "type": "object",
-            "properties": {},
-            "required": [],
-        }
-    },
-    {
-        "type": "function",
-        "name": "close_music",
-        "description": "Schließt Spotify.",
-        "parameters": {
-            "type": "object",
-            "properties": {},
-            "required": [],
-        }
-    }
+    # {
+    #     "type": "function",
+    #     "name": "open_music",
+    #     "description": "Öffnet Spotify.",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {},
+    #         "required": [],
+    #     }
+    # },
+    # {
+    #     "type": "function",
+    #     "name": "close_music",
+    #     "description": "Schließt Spotify.",
+    #     "parameters": {
+    #         "type": "object",
+    #         "properties": {},
+    #         "required": [],
+    #     }
+    # }
 ]
 
 FUNCTIONS = {
@@ -123,6 +170,8 @@ FUNCTIONS = {
     "stop_program": stop_program,
     "create_note": create_note,
     "delete_note": delete_note,
-    "open_music": open_music,
-    "close_music": close_music
+    # "open_music": open_music,
+    # "close_music": close_music,
+    "generated": generated,
+    "generated_file": generated_file
 }

@@ -15,7 +15,9 @@ from dotenv import load_dotenv
 import subprocess
 import atexit
 import json
-import re
+
+from pathlib import Path
+import platform
 
 from database import ConversationDatabase
 
@@ -37,7 +39,7 @@ def callback(indata, frames, time_info, status):
 
 assistant_speaking = False
 
-whisper_model = WhisperModel("base", "cpu", compute_type="int8")
+whisper_model = WhisperModel("medium", "cpu", compute_type="int8")
 def transcribe_speech(audio_data):
     global assistant_speaking
 
@@ -49,6 +51,19 @@ def transcribe_speech(audio_data):
 
 client = OpenAI()
 db = ConversationDatabase()
+
+home = Path.home()
+
+instructions = f"""You write Code sometimes to carry out tasks on my PC.
+OS: Ubuntu
+Home: {home}
+Downloads: {home / "Downloads" }
+Documents: {home / "Documents"}
+Music app: Spotify
+Save new files to {home / "jarvis_files"}unless I say otherwise.
+
+Antworte wie ein britischer Butler: höflich, knapp, mit trockenem Humor. Sieze mich.
+"""
 
 
 conversation_history = db.load_history()
@@ -65,6 +80,7 @@ def get_response(user_speech):
 
         assistant_response = client.responses.create(
             model="gpt-5.6-luna",
+            instructions=instructions,
             input=conversation_history,
             tools=TOOLS
         )
@@ -109,7 +125,13 @@ def stream_response_to_file(assistant_response, file_path):
     with client.audio.speech.with_streaming_response.create(
         model="gpt-4o-mini-tts",
         input=assistant_response,
-        voice="coral"
+        instructions="""
+                        Voice: a distinguished English butler speaking fluent German.
+                        Tone: calm, dry, polite, slightly formal. Never cheerful or salesy.
+                        Pacing: brisk but unhurried, with a short pause before important details.
+                        Intonation: restrained, sentences end with a falling pitch.
+                        """,
+        voice="onyx"
     ) as response:
         response.stream_to_file(file_path)
         return response
