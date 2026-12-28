@@ -1,3 +1,10 @@
+import os, sysconfig
+from pathlib import Path
+
+nvidia = Path(sysconfig.get_paths()["purelib"]) / "nvidia"
+for lib in ("cublas", "cudnn"):
+    os.environ["PATH"] = str(nvidia / lib / "bin") + os.pathsep + os.environ["PATH"]
+
 from faster_whisper import WhisperModel
 
 import sounddevice as sd
@@ -5,24 +12,20 @@ import soundfile as sf
 
 import numpy as np
 import sys
-from evdev import InputDevice, ecodes
+import queue
+from pynput import keyboard
 
 from openai import OpenAI
 import tools
 from tools import TOOLS, FUNCTIONS
 from dotenv import load_dotenv
 
-import subprocess
-import atexit
 import json
 
 from pathlib import Path
 import platform
 
 from database import ConversationDatabase
-
-subprocess.run(['stty', '-echo'])
-atexit.register(lambda: subprocess.run(['stty', 'echo']))
 
 load_dotenv()
 
@@ -55,12 +58,12 @@ db = ConversationDatabase()
 home = Path.home()
 
 instructions = f"""You write Code sometimes to carry out tasks on my PC.
-OS: Ubuntu
+OS: Windows
 Home: {home}
 Downloads: {home / "Downloads" }
 Documents: {home / "Documents"}
 Music app: Spotify
-Save new files to {home / "jarvis_files"}unless I say otherwise.
+Save new files to {home / "jarvis_files"} unless I say otherwise.
 
 Antworte wie ein britischer Butler: höflich, knapp, mit trockenem Humor. Sieze mich.
 """
@@ -147,8 +150,7 @@ def play_response(file_path: str):
 
 if __name__ == "__main__":
 
-    keyboard = InputDevice("/dev/input/event3")
-    key_pressed = False
+    events = queue.Queue()
 
     stream = sd.InputStream(
         samplerate=SAMPLE_RATE,
@@ -158,33 +160,38 @@ if __name__ == "__main__":
         callback=callback
     )
 
+    def on_press(key):
+        if key == keyboard.Key.f9 and not stream.active:
+            audio_buffer.clear()
+            print("\nRede...\n")
+            stream.start()
+
+    def on_release(key):
+        if key == keyboard.Key.f9 and stream.active:
+            stream.stop()
+            print("Aufnahme beendet\n")
+            if audio_buffer:
+                events.put(np.concatenate(audio_buffer))
+
+    keyboard.Listener(on_press=on_press, on_release=on_release).start()
+    print("Bereit. Halte F9 gedrückt, um zu sprechen.")
+
     try:
-        for event in keyboard.read_loop():
-            if event.type == ecodes.EV_KEY and event.code == ecodes.KEY_A:
-                if event.value == 2 and not key_pressed:
-                    key_pressed = True
-                    if key_pressed:
-                        print("\nRede...\n")
-                        stream.start()
-                elif event.value == 0:
-                    if key_pressed:
-                        key_pressed = False
+        while True:
+            try:
+                recorded_chunks = events.get(timeout=0.2)
+            except queue.Empty:
+                continue
 
-                        stream.stop()
-                        print("Aufnahme beendet\n")
-
-                        recorded_chunks = np.concatenate(audio_buffer)
-                        audio_buffer.clear()
-                        #sd.play(recorded_chunks, samplerate=SAMPLE_RATE)
-                        #sd.wait()
-
-                        text = transcribe_speech(recorded_chunks)
-                        response = get_response(text)
-                        stream_response_to_file(response, "response.wav")
-                        print("Antwort: ", response)
-                        play_response("response.wav")
-                        if tools.stop_program_flag:
-                            sys.exit(0)
+            text = transcribe_speech(recorded_chunks)
+            if not text:
+                continue
+            response = get_response(text)
+            stream_response_to_file(response, "response.wav")
+            print("Antwort: ", response)
+            play_response("response.wav")
+            if tools.stop_program_flag:
+                sys.exit(0)
 
     except KeyboardInterrupt:
         sys.exit(0)

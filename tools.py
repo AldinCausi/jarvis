@@ -13,16 +13,18 @@ def stop_program():
     global stop_program_flag
     stop_program_flag = True
 
+NOTES_DIR = Path.home() / "Desktop" / "Notizen"
+
 def create_note(title, text_content):
-    file_path = Path.home() / f"Schreibtisch/Notizen/{title}.txt"
-    with open(file_path, "w") as f:
+    NOTES_DIR.mkdir(parents=True, exist_ok=True)
+    file_path = NOTES_DIR / f"{title}.txt"
+    with open(file_path, "w", encoding="utf-8") as f:
         f.write(text_content)
 
     return "Natürlich, sir."
 
 def delete_note(title):
-    file_path = Path.home() / f"Schreibtisch/Notizen/{title}.txt"
-    file = Path(file_path)
+    file = NOTES_DIR / f"{title}.txt"
     file.unlink()
 
     return "Ich habe die Datei gelöscht, sir."
@@ -53,7 +55,7 @@ def generated_file(file_name):
     if input("Datei ausführen [J/n]?").strip().lower() != "j":
         return "Ausführung wurde abgelehnt und wird abgebrochen.\n"
     
-    r = subprocess.run([sys.executable, file_name], capture_output=True, text=True, timeout=60)
+    r = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, timeout=60)
     return f"Exit code: {r.returncode}\n"
 
 
@@ -93,21 +95,13 @@ TOOLS = [
         "type": "function",
         "name": "get_current_time",
         "description": "Gibt die aktuelle Uhrzeit zurück.",
-        "parameters": {
-            "type": "object",
-            "properties": {},
-            "required": []
-        },
+        "parameters": {"type": "object", "properties": {}, "required": []},
     },
     {
         "type": "function",
         "name": "stop_program",
         "description": "Macht Verwendung von der sys Bibliothek von Python, um sys.exit(0) aufzurufen und das Programm zu schließen. Dies soll verwendet werden, wenn der Nutzer dem Assistenten sagt, dass er jetzt nicht mehr gebraucht wird.",
-        "parameters": {
-            "type": "object",
-            "properties": {},
-            "required": []
-        },
+        "parameters": {"type": "object", "properties": {}, "required": []},
     },
     {
         "type": "function",
@@ -116,14 +110,8 @@ TOOLS = [
         "parameters": {
             "type": "object",
             "properties": {
-                "title": {
-                    "type": "string",
-                    "description": "Name der Textdatei."
-                },
-                "text_content": {
-                    "type": "string",
-                    "description": "Inhalt der Datei."
-                }
+                "title": {"type": "string", "description": "Name der Textdatei."},
+                "text_content": {"type": "string", "description": "Inhalt der Datei."}
             },
             "required": ["title", "text_content"]
         }
@@ -135,34 +123,11 @@ TOOLS = [
         "parameters": {
             "type": "object",
             "properties": {
-                "title": {
-                    "type": "string",
-                    "description": "Name der Datei, die gelöscht werden soll."
-                }
+                "title": {"type": "string", "description": "Name der Datei, die gelöscht werden soll."}
             },
             "required": ["title"]
         }
     },
-    # {
-    #     "type": "function",
-    #     "name": "open_music",
-    #     "description": "Öffnet Spotify.",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {},
-    #         "required": [],
-    #     }
-    # },
-    # {
-    #     "type": "function",
-    #     "name": "close_music",
-    #     "description": "Schließt Spotify.",
-    #     "parameters": {
-    #         "type": "object",
-    #         "properties": {},
-    #         "required": [],
-    #     }
-    # }
 ]
 
 FUNCTIONS = {
