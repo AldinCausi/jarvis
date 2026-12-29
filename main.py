@@ -42,7 +42,7 @@ def callback(indata, frames, time_info, status):
 
 assistant_speaking = False
 
-whisper_model = WhisperModel("medium", "cpu", compute_type="int8")
+whisper_model = WhisperModel("large-v3-turbo", "cuda", compute_type="int8_float16")
 def transcribe_speech(audio_data):
     global assistant_speaking
 
